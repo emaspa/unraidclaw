@@ -14,7 +14,7 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="7.0.0" support="https://forums.unraid.net/topic/197498-plugin-support-unraidclaw-ai-agent-gateway-with-permission-control/" description="Permission-enforcing REST API and MCP gateway that allows AI agents to manage your Unraid server with fine-grained access control.">
 
 <CHANGES>
-### Unreleased
+### 0.1.41
 - Fix GET /api/shares, unraid_share_list and unraid_share_details always returning cache: null, which agents read as a share having no pool. Unraid's API drops that field for user shares, so UnraidClaw now reads it from Unraid's live share state: cache says whether the share uses a pool, and the new useCache, cachePool and cachePool2 fields say how and which. The new include and exclude fields list the array disks a share may and may not use. Thanks to @trevor4n for the report and diagnosis (#22)
 - Fix freeHuman and sizeHuman on shares, and the human capacity figures in GET /api/array/status and unraid_array_status, reading about 2.4% high. Unraid's API returns these sizes in KB (1000 bytes), and they were treated as KiB. The raw numbers are unchanged, and the tool descriptions now give the right unit. Disk sizes were already correct (#22)
 ### 0.1.40
