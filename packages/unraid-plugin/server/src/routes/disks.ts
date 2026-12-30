@@ -4,18 +4,9 @@ import { promisify } from "node:util";
 import { Resource, Action } from "@unraidclaw/shared";
 import type { GraphQLClient } from "../graphql-client.js";
 import { requirePermission } from "../permissions.js";
+import { humanSize } from "../size.js";
 
 const execFileAsync = promisify(execFile);
-
-function humanSize(kilobytes: number): string {
-  if (kilobytes < 1024) return `${kilobytes} KiB`;
-  const mib = kilobytes / 1024;
-  if (mib < 1024) return `${mib.toFixed(1)} MiB`;
-  const gib = mib / 1024;
-  if (gib < 1024) return `${gib.toFixed(1)} GiB`;
-  const tib = gib / 1024;
-  return `${tib.toFixed(2)} TiB`;
-}
 
 interface DfEntry { mount: string; sizeKB: number; usedKB: number; freeKB: number; }
 

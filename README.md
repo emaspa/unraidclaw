@@ -423,6 +423,36 @@ Each container is looked up under the key Unraid uses, its image with `library/`
 
 `POST /api/vms/:id/:action` where action is one of: `start`, `stop`, `force-stop`, `pause`, `resume`, `reboot`, `reset`
 
+### Share details
+
+`GET /api/shares` and `GET /api/shares/:name` return each share's settings and free space. This is a share that writes to a pool first and is moved to two array disks:
+
+```json
+{
+  "name": "media",
+  "comment": "",
+  "allocator": "highwater",
+  "floor": "0",
+  "splitLevel": "",
+  "include": ["disk1", "disk2"],
+  "exclude": [],
+  "free": 1024000000,
+  "size": 0,
+  "cache": true,
+  "useCache": "yes",
+  "cachePool": "cache",
+  "cachePool2": null,
+  "freeHuman": "953.7 GiB",
+  "sizeHuman": "0 KiB"
+}
+```
+
+- `useCache` is Unraid's own setting: `no` (array only), `only` (pool only), `yes` (new files go to the pool and the mover moves them to the array) or `prefer` (new files go to the pool and the mover moves them from the array to the pool).
+- `cachePool` is the pool. Unraid can keep a name there that it ignores when `useCache` is `no`. `cachePool2`, when set, is a second pool used in place of the array.
+- `cache` is true when `useCache` is anything but `no`. These four fields come from Unraid's live share state, and `null` in `cache` and `useCache` means it could not be read, not that the share has no pool.
+- `include` and `exclude` list array disks. An empty `include` means all of them.
+- `free` and `size` are in KB (1000 bytes), as Unraid's API returns them.
+
 ### Share update
 
 `PATCH /api/shares/:name` accepts:

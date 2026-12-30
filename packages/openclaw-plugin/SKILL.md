@@ -18,7 +18,7 @@ UnraidClaw gives AI agents 60 tools across 14 categories to monitor and manage a
 - **VMs** - List, inspect, start, stop, force-stop, pause, resume, and reboot virtual machines
 - **Array** - View array status, start/stop array, run parity checks
 - **Disks** - List array data and parity disks, view temperature, status and available disk usage
-- **Shares** - List shares, view details, update share settings (allocator, floor, split level, comment)
+- **Shares** - List shares, view details including pool settings and included or excluded disks, update share settings (allocator, floor, split level, comment)
 - **System** - System info, CPU/memory/uptime, list services, reboot, shutdown
 - **Notifications** - List, create, archive, and delete notifications
 - **Network** - View network interfaces and configuration

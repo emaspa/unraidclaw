@@ -3,16 +3,7 @@ import { runCommand, validBody, type CommandRunner } from "../docker-common.js";
 import { Resource, Action } from "@unraidclaw/shared";
 import type { GraphQLClient } from "../graphql-client.js";
 import { requirePermission } from "../permissions.js";
-
-function humanSize(kilobytes: number): string {
-  if (kilobytes < 1024) return `${kilobytes} KiB`;
-  const mib = kilobytes / 1024;
-  if (mib < 1024) return `${mib.toFixed(1)} MiB`;
-  const gib = mib / 1024;
-  if (gib < 1024) return `${gib.toFixed(1)} GiB`;
-  const tib = gib / 1024;
-  return `${tib.toFixed(2)} TiB`;
-}
+import { humanSize, humanSizeFromKB } from "../size.js";
 
 const STATUS_QUERY = `query {
   array {
@@ -98,12 +89,12 @@ export function registerArrayRoutes(app: FastifyInstance, gql: GraphQLClient, ru
       // Add human-readable capacity
       const cap = arr.capacity as Record<string, unknown> | undefined;
       if (cap) {
-        const kb = cap.kilobytes as Record<string, number> | undefined;
+        const kb = cap.kilobytes as Record<string, string | number> | undefined;
         if (kb) {
           (cap as Record<string, unknown>).human = {
-            free: humanSize(kb.free),
-            used: humanSize(kb.used),
-            total: humanSize(kb.total),
+            free: humanSizeFromKB(Number(kb.free)),
+            used: humanSizeFromKB(Number(kb.used)),
+            total: humanSizeFromKB(Number(kb.total)),
           };
         }
       }

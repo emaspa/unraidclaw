@@ -689,12 +689,24 @@ export interface Share {
   allocator: string;
   floor: string;
   splitLevel: string;
+  /** Array disks the share may use. Empty means all of them. */
   include: string[];
+  /** Array disks the share may not use. */
   exclude: string[];
-  useCache: string;
-  free: string;
-  used: string;
-  size: string;
+  /** Whether the share uses a pool. Null when unknown. */
+  cache: boolean | null;
+  /** "no", "yes", "prefer" or "only", as Unraid stores it. Null when unknown. */
+  useCache: string | null;
+  /** The share's pool. Unraid can keep a name here that it ignores when useCache is "no". */
+  cachePool: string | null;
+  /** The second pool, used in place of the array. Null when there is none or it is unknown. */
+  cachePool2: string | null;
+  /** KB (1000 bytes). */
+  free: number;
+  /** KB (1000 bytes). */
+  size: number;
+  freeHuman?: string;
+  sizeHuman?: string;
 }
 
 export interface UpdateShareRequest {

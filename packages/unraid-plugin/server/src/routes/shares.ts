@@ -1,24 +1,17 @@
 import type { FastifyInstance } from "fastify";
 import { readFileSync, writeFileSync, existsSync, statSync, chmodSync, renameSync, unlinkSync } from "node:fs";
 import { Resource, Action } from "@unraidclaw/shared";
-import type { UpdateShareRequest } from "@unraidclaw/shared";
+import type { Share, UpdateShareRequest } from "@unraidclaw/shared";
 import type { GraphQLClient } from "../graphql-client.js";
 import { requirePermission } from "../permissions.js";
+import { humanSizeFromKB } from "../size.js";
 
 import { randomUUID } from "node:crypto";
 import { validBody, validInteger } from "../docker-common.js";
 
 const SHARES_DIR = "/boot/config/shares";
+const SHARES_INI = "/var/local/emhttp/shares.ini";
 
-function humanSize(kilobytes: number): string {
-  if (kilobytes < 1024) return `${kilobytes} KiB`;
-  const mib = kilobytes / 1024;
-  if (mib < 1024) return `${mib.toFixed(1)} MiB`;
-  const gib = mib / 1024;
-  if (gib < 1024) return `${gib.toFixed(1)} GiB`;
-  const tib = gib / 1024;
-  return `${tib.toFixed(2)} TiB`;
-}
 const VALID_ALLOCATORS = ["highwater", "fill", "most-free"];
 
 const FIELD_MAP: Record<keyof UpdateShareRequest, string> = {
@@ -46,6 +39,53 @@ function parseCfgFile(path: string): Record<string, string> {
   return result;
 }
 
+type ShareStorage = Pick<Share, "cache" | "useCache" | "cachePool" | "cachePool2">;
+
+/**
+ * Pool settings per share from emhttp's live state, the file Unraid's Shares
+ * page and unraid-api read. unraid-api drops them from user shares, so its own
+ * `cache` field is always null (unraid/api#2172).
+ */
+function readShareStorage(path: string): Map<string, ShareStorage> {
+  const result = new Map<string, ShareStorage>();
+  let text: string;
+  try {
+    text = readFileSync(path, "utf-8");
+  } catch {
+    return result;
+  }
+  let current: ShareStorage | undefined;
+  for (const line of text.split(/\r?\n/)) {
+    const section = /^\["?(.*?)"?\]$/.exec(line);
+    if (section) {
+      current = { ...UNKNOWN_STORAGE };
+      result.set(section[1], current);
+      continue;
+    }
+    const entry = /^(useCache|cachePool|cachePool2)="(.*)"$/.exec(line);
+    if (!current || !entry) continue;
+    const value = entry[2] || null;
+    if (entry[1] === "useCache") {
+      current.useCache = value;
+      current.cache = value === null ? null : value !== "no";
+    } else {
+      current[entry[1] as "cachePool" | "cachePool2"] = value;
+    }
+  }
+  return result;
+}
+
+const UNKNOWN_STORAGE: ShareStorage = { cache: null, useCache: null, cachePool: null, cachePool2: null };
+
+function enrichShare(share: Record<string, unknown>, storage: Map<string, ShareStorage>) {
+  return {
+    ...share,
+    ...(storage.get(share.name as string) ?? UNKNOWN_STORAGE),
+    ...(typeof share.free === "number" ? { freeHuman: humanSizeFromKB(share.free) } : {}),
+    ...(typeof share.size === "number" ? { sizeHuman: humanSizeFromKB(share.size) } : {}),
+  };
+}
+
 function writeCfgFile(path: string, data: Record<string, string>): void {
   const lines = Object.entries(data).map(([k, v]) => `${k}="${v}"`);
   const temp = `${path}.${randomUUID()}.tmp`;
@@ -67,24 +107,21 @@ const LIST_QUERY = `query {
     allocator
     floor
     splitLevel
-    cache
+    include
+    exclude
     free
     size
   }
 }`;
 
-export function registerShareRoutes(app: FastifyInstance, gql: GraphQLClient, sharesDir = SHARES_DIR): void {
+export function registerShareRoutes(app: FastifyInstance, gql: GraphQLClient, sharesDir = SHARES_DIR, sharesIni = SHARES_INI): void {
   // List shares
   app.get("/api/shares", {
     preHandler: requirePermission(Resource.SHARE, Action.READ),
     handler: async (_req, reply) => {
       const data = await gql.query<{ shares: Array<Record<string, unknown>> }>(LIST_QUERY);
-      const shares = data.shares.map((s) => ({
-        ...s,
-        ...(typeof s.free === "number" ? { freeHuman: humanSize(s.free as number) } : {}),
-        ...(typeof s.size === "number" ? { sizeHuman: humanSize(s.size as number) } : {}),
-      }));
-      return reply.send({ ok: true, data: shares });
+      const storage = readShareStorage(sharesIni);
+      return reply.send({ ok: true, data: data.shares.map((s) => enrichShare(s, storage)) });
     },
   });
 
@@ -102,12 +139,7 @@ export function registerShareRoutes(app: FastifyInstance, gql: GraphQLClient, sh
           error: { code: "NOT_FOUND", message: `Share '${req.params.name}' not found` },
         });
       }
-      const enriched = {
-        ...share,
-        ...(typeof share.free === "number" ? { freeHuman: humanSize(share.free as number) } : {}),
-        ...(typeof share.size === "number" ? { sizeHuman: humanSize(share.size as number) } : {}),
-      };
-      return reply.send({ ok: true, data: enriched });
+      return reply.send({ ok: true, data: enrichShare(share, readShareStorage(sharesIni)) });
     },
   });
 

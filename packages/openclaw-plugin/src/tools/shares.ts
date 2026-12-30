@@ -2,10 +2,18 @@
 import type { ClientResolver } from "../registry.js";
 import { textResult, errorResult } from "./util.js";
 
+const SHARE_FIELDS =
+  "The 'free' and 'size' fields are in kilobytes (KB, 1000 bytes). " +
+  "'cache' says whether the share uses a pool; null means unknown, not that it has no pool. " +
+  "'useCache' is no (array only), only (pool only), yes (new files go to the pool, the mover moves them to the array) " +
+  "or prefer (new files go to the pool, the mover moves them from the array to the pool). " +
+  "'cachePool' is the pool, ignored when 'useCache' is no; 'cachePool2', when set, is a second pool used in place of the array. " +
+  "'include' and 'exclude' list the array disks the share may and may not use; an empty 'include' means all disks.";
+
 export function registerShareTools(api: any, getClient: ClientResolver): void {
   api.registerTool({
     name: "unraid_share_list",
-    description: "List all user shares on the Unraid server with their settings and usage. The 'free' and 'size' fields are in kilobytes (KiB).",
+    description: "List all user shares on the Unraid server with their settings and usage. " + SHARE_FIELDS,
     parameters: {
       type: "object",
       properties: {
@@ -23,7 +31,7 @@ export function registerShareTools(api: any, getClient: ClientResolver): void {
 
   api.registerTool({
     name: "unraid_share_details",
-    description: "Get details for a specific user share by name. The 'free' and 'size' fields are in kilobytes (KiB).",
+    description: "Get details for a specific user share by name. " + SHARE_FIELDS,
     parameters: {
       type: "object",
       properties: {
